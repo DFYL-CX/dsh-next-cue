@@ -137,3 +137,20 @@ test('F5: Tab fills the visible plan suggestion; Enter and blocked keystrokes pa
   assert.equal(key({ repeat: true }), false)
   machine.dispose()
 })
+
+test('F2: a run_code program that writes files counts as an edit for the rule layer', async () => {
+  const build = code => [
+    event('turn/start', { turn: 1 }),
+    event('user/message', { source: { kind: 'user' }, content: [{ type: 'text', text: '帮我创建一个示例文件' }] }),
+    event('step/start', { turn: 1, step: 1 }),
+    event('tool/call', { callId: 'rc', name: 'run_code', step: 1, arguments: { code } }),
+    result('rc', 'done'),
+    event('assistant/message', { message: { content: [{ type: 'text', text: '已处理。' }] } }),
+    event('turn/end', { turn: 1, reason: { kind: 'completed' } }),
+  ]
+  const suggest = async evs => suggestDelivery(collectStageFacts(evs), context)
+  assert.match(await suggest(build('await tools.write({file_path: "demo.md", content: "hi"})')), /回归测试/)
+  assert.match(await suggest(build('await tools.edit({file_path: "demo.md", old_string: "a", new_string: "b"})')), /回归测试/)
+  assert.equal(await suggest(build('console.log(await tools.read({file_path: "a.md"}))')), null)
+  assert.equal(await suggest(build('const name = "tools.write"; console.log(name)')), null)
+})

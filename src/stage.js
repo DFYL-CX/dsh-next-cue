@@ -73,6 +73,16 @@ export function collectStageFacts(events) {
       calls.clear()
     } else if (event.type === 'tool/call' && typeof data.callId === 'string') {
       if (edits.has(data.name)) calls.set(data.callId, { kind: 'edit', index, step: data.step })
+      else if (data.name === 'run_code') {
+        // PTC-preset sessions wrap every SDK tool call inside run_code; the inner
+        // write/edit never becomes its own tool/call event. Detect the call in the
+        // program source so evidence-based rules still see real file edits.
+        const args = argsOf(data.arguments)
+        const code = typeof args?.code === 'string' ? args.code : ''
+        if (code.length > 0 && code.length <= 8192 && /\btools\s*\.\s*(?:write|edit)\s*\(/u.test(code)) {
+          calls.set(data.callId, { kind: 'edit', index, step: data.step })
+        }
+      }
       else if (shells.has(data.name)) {
         const args = argsOf(data.arguments)
         const cmd = args?.command
