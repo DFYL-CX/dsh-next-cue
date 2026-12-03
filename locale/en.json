@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Next Cue",
+    "description": "When a foreground session finishes a turn normally and its composer is editable and empty, Next Cue previews one context-aware follow-up as gray text inside the composer. It reads this turn's todos, edit and test receipts, and read-only Git status: pending plans surface the remaining item, unverified edits prompt a test run, and passing checks suggest reviewing the change set before committing. It never commits, switches branches, or pushes on its own. Press Tab or click the badge to accept the suggestion as an editable draft; it is never sent automatically, and Enter still belongs to the composer. Typing, IME composition, quotes, attachments, or the / and @ menus only hide the preview, which returns unchanged when the composer is empty again without another request. When structured evidence exists no model call is made; otherwise one bounded background request carries a recent-conversation summary only, never the full history or raw tool logs, and nothing is written to the session log. Disabling the plugin stops all requests and key handling.",
+    "detail": "docs/DETAIL.md"
+  }
+}

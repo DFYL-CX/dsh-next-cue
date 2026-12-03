@@ -1,0 +1,66 @@
+name: Publish to npm
+
+# 推送 v* 标签时：跑完整测试，通过后发布到 npm 并创建 GitHub Release。
+# 需要在仓库 Settings → Secrets 中配置 NPM_TOKEN（npmjs.com 的访问令牌）。
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the tag
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+
+      - name: Build and test
+        run: |
+          npm run build
+          npm test
+
+      - name: Check version matches the tag
+        run: |
+          PKG_VERSION="v$(node -p "require('./package.json').version")"
+          if [ "$PKG_VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match package version $PKG_VERSION" >&2
+            exit 1
+          fi
+
+      - name: Publish to npm
+        run: |
+          if npm view "dsh-next-cue@$(node -p "require('./package.json').version")" version >/dev/null 2>&1; then
+            echo "This version is already on npm; skipping publish."
+          else
+            npm publish --access public
+          fi
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Extract release notes
+        run: |
+          node -e '
+            const fs = require("fs");
+            const version = process.env.GITHUB_REF_NAME.slice(1);
+            const NL = String.fromCharCode(10);
+            const text = fs.readFileSync("CHANGELOG.md", "utf8");
+            const start = text.indexOf("## [" + version + "]");
+            const next = text.indexOf(NL + "## [", start + 1);
+            const notes = start < 0 ? "" : text.slice(start, next < 0 ? undefined : next).trim();
+            fs.writeFileSync("release-notes.md", notes || "See CHANGELOG.md for changes.");
+          '
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          body_path: release-notes.md
