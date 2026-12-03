@@ -46,7 +46,8 @@
     "LICENSE",
     "README.md",
     "README.zh.md",
-    "scripts/build-client.mjs"
+    "scripts/build-client.mjs",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "build": "node scripts/build-client.mjs",
