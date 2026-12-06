@@ -13,7 +13,7 @@ export const SUGGEST_ROUTE_PATH = '/api/next-cue/suggest'
 export const CONFIG_ROUTE_PATH = '/api/next-cue/config'
 
 const LIMITS = {
-  maxInputBytes: 6000,
+  maxInputBytes: 12_000,
   maxOutputTokens: 4096,
   timeoutMs: 30_000,
 }

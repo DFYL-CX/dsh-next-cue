@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 
 import { extractTurnContext, parseSuggestionOutput } from '../src/context.js'
 import { assistantMessage, completedTurn, toolCall } from './fixtures.js'
+
+const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
 test('extraction keeps bounded recent context and never forwards secrets', () => {
   const result = extractTurnContext(completedTurn(), 6000)
@@ -124,4 +129,41 @@ test('manual browser steps are refused while bug reports mentioning them survive
   assert.equal(parseSuggestionOutput('已硬刷新，再确认一次'), null)
   assert.equal(parseSuggestionOutput('给切走再切回的场景补一个回归测试'), '给切走再切回的场景补一个回归测试')
   assert.equal(parseSuggestionOutput('Write a Playwright test that can click the Save button'), 'Write a Playwright test that can click the Save button')
+})
+
+test('F12: the summary carries file paths, sanitized commands, and todo items', () => {
+  const events = completedTurn({
+    user: '修一下登录页',
+    tools: [
+      ['edit', { file_path: 'src/login.js' }],
+      ['bash', { command: 'API_KEY=SECRET123 npm test' }],
+    ],
+    includeSystem: false,
+  })
+  events.splice(2, 0, { type: 'todo/write', data: { todos: [{ content: '修复登录', status: 'in_progress' }] } })
+  const result = extractTurnContext(events, 12000)
+  assert.equal(result.eligible, true)
+  assert.match(result.promptInput, /"editedFilePaths":\["src\/login\.js"\]/)
+  assert.match(result.promptInput, /"commandsRun":\["\[env\] npm test"\]/)
+  assert.doesNotMatch(result.promptInput, /SECRET123/)
+  assert.match(result.promptInput, /"todoItems":\[\{"content":"修复登录","status":"in_progress"\}\]/)
+})
+
+test('F14: the system prompt allows specificity and the length ceiling is 200', () => {
+  const src = readFileSync(resolve(rootDir, 'src/context.js'), 'utf8')
+  assert.match(src, /one to three sentences.*Name the concrete objects/s)
+  assert.match(src, /text\.length > 200/)
+})
+
+test('F15: the arc includes up to three recent user messages', () => {
+  const events = [
+    { type: 'user/message', data: { source: { kind: 'user' }, content: [{ type: 'text', text: '第一条' }] } },
+    { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: '回复一' }] } } },
+    { type: 'user/message', data: { source: { kind: 'user' }, content: [{ type: 'text', text: '第二条' }] } },
+    { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: '回复二' }] } } },
+    ...completedTurn({ user: '第三条', tools: [], includeSystem: false }),
+  ]
+  const result = extractTurnContext(events, 12000)
+  assert.equal(result.eligible, true)
+  assert.match(result.promptInput, /earlierUserPrompts.*第一条.*第二条/s)
 })

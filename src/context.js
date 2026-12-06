@@ -15,6 +15,7 @@ const TICK = String.fromCharCode(96)
 
 /** Tools whose successful call means source files changed. */
 const WRITE_TOOLS = new Set(['edit', 'write', 'apply_patch', 'str_replace_editor', 'fs-sandbox', 'tool-fs'])
+const RUN_CODE_EDIT = /\btools\s*\.\s*(?:write|edit)\s*\(\s*\{?[^)]*?file_path\s*:\s*["']([^"']+)["']/gu
 /** Tools that run a command line and therefore carry delivery evidence. */
 const SHELL_TOOLS = new Set(['bash', 'pwsh', 'terminal'])
 
@@ -74,7 +75,7 @@ const ASKS_TO_CONFIRM = /(?:验证|确认|再试|检查|看看|verify|check|test
 /** Rejections applied, in order, to an otherwise well-formed suggestion. */
 const OUTPUT_REJECTIONS = [
   text => text.startsWith('/'),
-  text => text.length < 2 || text.length > 120,
+  text => text.length < 2 || text.length > 200,
   text => MARKUP.test(text),
   text => ASSISTANT_VOICE.test(text),
   text => WAITING_ONLY.test(text),
@@ -89,9 +90,9 @@ const WRAPPERS = [
 
 /** Shrinking ladder used when the full envelope exceeds the byte budget. */
 const BUDGET_LADDER = [
-  { previous: true, userHead: 450, userTail: 450, replyHead: 650, replyTail: 1750 },
-  { previous: false, userHead: 250, userTail: 250, replyHead: 300, replyTail: 900 },
-  { previous: false, userHead: 120, userTail: 120, replyHead: 120, replyTail: 700 },
+  { arc: true, userHead: 600, userTail: 600, replyHead: 800, replyTail: 2000 },
+  { arc: false, userHead: 400, userTail: 400, replyHead: 500, replyTail: 1200 },
+  { arc: false, userHead: 200, userTail: 200, replyHead: 200, replyTail: 700 },
 ]
 
 /**
@@ -104,7 +105,7 @@ export const SUGGESTION_SYSTEM_PROMPT = [
   'Write as the user giving an instruction — never as the agent offering help ("需要我…", "I can…", "Would you like me to…" are all wrong).',
   'Reply in the language the human has been using in this conversation.',
   'Pick the most concrete useful follow-up to the work just described: running the relevant tests, verifying a build, checking an edge case, and so on. If the change itself is done, name the natural verification step.',
-  'Write one compact plain-text draft. Use one or two short sentences if needed to include the related unfinished steps and how to verify completion. Do not repeat completed work or merely restate a check when a concrete next step is supported. No quotes, Markdown, bullets, or slash commands.',
+  'Write one plain-text draft of one to three sentences. Name the concrete objects involved — file paths, commands, or steps from editedFilePaths, commandsRun, and todoItems in the summary — instead of generic references, and state how to verify completion. Do not repeat completed work. No quotes, Markdown, bullets, or slash commands.',
   'Answer with the single token NONE when any of these hold: the exchange is a pleasantry or small talk; the agent is waiting on a background subagent, job, or async task (do NOT suggest waiting — the user has nothing to send); there is no plausible instruction.',
   'NEVER tell the agent to do something only a human can do in a browser (hard refresh, clicking UI controls, watching the interface). If the agent asked the human to do such a step and report back, the human has not reported yet — answer NONE.',
   'The toolFeatures in the summary are hints, not proof. Committing, pushing, tagging, publishing, and pull requests are decided by host rules, not by you, and an option the user never chose must not be implemented. When in doubt, answer NONE.',
@@ -181,6 +182,13 @@ function locateTurn(events) {
   }
   return { ok: true, turn, startIdx, endIdx }
 }
+/** Parse tool-call arguments into an object, tolerating strings and malformed JSON. */
+function argsOf(raw) {
+  if (typeof raw === 'string') {
+    try { return JSON.parse(raw) } catch { return null }
+  }
+  return raw ?? null
+}
 
 /** Read the command of a shell call without trusting malformed JSON. */
 function commandOf(rawArguments) {
@@ -199,6 +207,9 @@ function commandOf(rawArguments) {
 function digestTurn(events, startIdx, endIdx) {
   const toolCounts = new Map()
   const features = { ranTests: false, ranGitCommit: false, ranGitPush: false, editedFiles: false }
+  const editedFiles = []
+  const commandsRun = []
+  let todoItems = null
   let reply = ''
   let interrupted = false
   let toolErrors = 0
@@ -207,6 +218,13 @@ function digestTurn(events, startIdx, endIdx) {
     const event = events[i]
     if (!event || typeof event !== 'object') continue
 
+    if (event.type === 'todo/write') {
+      if (Array.isArray(event.data?.todos) && event.data.todos.every(item =>
+        typeof item?.content === 'string' && item.content.trim() && typeof item.status === 'string')) {
+        todoItems = event.data.todos.map(item => ({ content: item.content.slice(0, 120), status: item.status }))
+      }
+      continue
+    }
     if (event.type === 'assistant/message') {
       if (event.data?.interrupted === true) {
         interrupted = true
@@ -232,24 +250,38 @@ function digestTurn(events, startIdx, endIdx) {
 
     if (WRITE_TOOLS.has(name)) {
       features.editedFiles = true
+      const args = argsOf(event.data?.arguments)
+      const path = typeof args?.file_path === 'string' ? args.file_path : ''
+      if (path && editedFiles.length < 10) editedFiles.push(path.slice(0, 200))
+      continue
+    }
+    if (name === 'run_code') {
+      const code = typeof argsOf(event.data?.arguments)?.code === 'string' ? argsOf(event.data?.arguments).code : ''
+      if (code.length > 0 && code.length <= 16384 && RUN_CODE_EDIT.test(code)) {
+        features.editedFiles = true
+        for (const m of code.matchAll(RUN_CODE_EDIT)) {
+          if (editedFiles.length < 10 && m[1]) editedFiles.push(m[1].slice(0, 200))
+        }
+      }
       continue
     }
     if (!SHELL_TOOLS.has(name)) continue
     const command = commandOf(event.data?.arguments)
     if (!command) continue
+    if (commandsRun.length < 8) commandsRun.push(command.slice(0, 200).replace(/\b[A-Z_][A-Z0-9_]{2,}=?\S*/gu, '[env]'))
     for (const [flag, probe] of COMMAND_SIGNALS) {
       if (probe.test(command)) features[flag] = true
     }
   }
 
-  return { reply, interrupted, toolErrors, toolCounts, features }
+  return { reply, interrupted, toolErrors, toolCounts, features, editedFiles, commandsRun, todoItems }
 }
 
 /** Pick the latest human prompt, its predecessor, and the reply before the turn. */
 function pickConversation(events, endIdx) {
   const prompts = []
   let currentIdx = -1
-  for (let i = endIdx; i >= 0 && prompts.length < 2; i--) {
+  for (let i = endIdx; i >= 0 && prompts.length < 3; i--) {
     const event = events[i]
     if (event?.type !== 'user/message' || event.data?.source?.kind !== 'user') continue
     const text = extractTextBlocks(event.data.content)
@@ -273,12 +305,15 @@ function pickConversation(events, endIdx) {
 /** Build the exact envelope shape the model receives. */
 function envelope(step, parts) {
   const current = clipHeadTail(parts.prompts.at(-1) ?? '', step.userHead, step.userTail)
-  const previous = step.previous && parts.prompts.length > 1
-    ? clipHeadTail(parts.prompts[0], 220, 220)
+  const arc = step.arc && parts.prompts.length > 1
+    ? parts.prompts.slice(0, -1).map(p => clipHeadTail(p, 300, 300))
     : undefined
   return 'Recent completed turn summary (JSON):\n' + JSON.stringify({
-    ...(previous ? { previousUserPrompt: previous } : {}),
+    ...(arc ? { earlierUserPrompts: arc } : {}),
     userPrompt: current,
+    ...(parts.editedFiles.length > 0 ? { editedFilePaths: parts.editedFiles } : {}),
+    ...(parts.commandsRun.length > 0 ? { commandsRun: parts.commandsRun } : {}),
+    ...(parts.todoItems ? { todoItems: parts.todoItems } : {}),
     ...(parts.toolCounts.length > 0 ? { toolsUsed: parts.toolCounts } : {}),
     ...(parts.toolErrors > 0 ? { toolErrorsInTurn: parts.toolErrors } : {}),
     toolFeatures: parts.features,
@@ -296,7 +331,6 @@ export function extractTurnContext(events, maxInputBytes) {
 
   const located = locateTurn(events)
   if (!located.ok) return { eligible: false, turn: located.turn, reason: located.reason }
-
   const digest = digestTurn(events, located.startIdx, located.endIdx)
   if (digest.interrupted || !digest.reply) {
     return { eligible: false, turn: located.turn, reason: 'no-final-assistant-text' }
@@ -310,6 +344,9 @@ export function extractTurnContext(events, maxInputBytes) {
   const parts = {
     prompts: conversation.prompts,
     reply: digest.reply,
+    editedFiles: digest.editedFiles,
+    commandsRun: digest.commandsRun,
+    todoItems: digest.todoItems,
     toolCounts: [...digest.toolCounts].slice(0, 8).map(([tool, count]) => ({ tool, count })),
     toolErrors: digest.toolErrors,
     features: digest.features,

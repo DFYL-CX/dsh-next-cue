@@ -53,6 +53,7 @@ function resultStatus(data) {
 /** Fold only this completed turn; pair result and call IDs, never forward raw arguments/results. */
 export function collectStageFacts(events) {
   let todos = null
+  const editedFileList = []
   let change = -1
   let changeStep
   let verification = null
@@ -72,7 +73,11 @@ export function collectStageFacts(events) {
       verification = commit = push = null
       calls.clear()
     } else if (event.type === 'tool/call' && typeof data.callId === 'string') {
-      if (edits.has(data.name)) calls.set(data.callId, { kind: 'edit', index, step: data.step })
+      if (edits.has(data.name)) {
+        calls.set(data.callId, { kind: 'edit', index, step: data.step })
+        const fp = argsOf(data.arguments)?.file_path
+        if (typeof fp === 'string' && fp && editedFileList.length < 10) editedFileList.push(fp.slice(0, 200))
+      }
       else if (data.name === 'run_code') {
         // PTC-preset sessions wrap every SDK tool call inside run_code; the inner
         // write/edit never becomes its own tool/call event. Detect the call in the
@@ -81,6 +86,9 @@ export function collectStageFacts(events) {
         const code = typeof args?.code === 'string' ? args.code : ''
         if (code.length > 0 && code.length <= 8192 && /\btools\s*\.\s*(?:write|edit)\s*\(/u.test(code)) {
           calls.set(data.callId, { kind: 'edit', index, step: data.step })
+          for (const m of code.matchAll(/\btools\s*\.\s*(?:write|edit)\s*\(\s*\{?[^)]*?file_path\s*:\s*["']([^"']+)["']/gu)) {
+            if (editedFileList.length < 10 && m[1]) editedFileList.push(m[1].slice(0, 200))
+          }
         }
       }
       else if (shells.has(data.name)) {
@@ -114,7 +122,7 @@ export function collectStageFacts(events) {
       if (call.kind === 'push') push = evidence
     }
   }
-  return { todos, change, changeStep, verification, commit, push }
+  return { todos, editedFileList, change, changeStep, verification, commit, push }
 }
 
 export function planSuggestion(facts, chinese, planActive) {
@@ -180,7 +188,12 @@ export async function suggestDelivery(facts, { cwd, chinese, intent, releaseCont
   const hold = holdsDelivery(intent) || context === 'hold'
   if (change < 0 && !verification && !localCommit && push?.status !== 'passed') return null
   if (change >= 0 && (!verification || change >= verification.index || (changeStep !== undefined && changeStep === verification.step))) {
-    return say('先跑与这次代码改动相关的回归测试，把结果给我。', 'Run the regression tests for these changes and report the results.')
+    const files = facts.editedFileList ?? []
+    const hint = files.length === 0 ? '' : files.length <= 3
+      ? (chinese ? '（' + files.join('、') + '）' : ' (' + files.join(', ') + ')')
+      : (chinese ? '（共 ' + files.length + ' 个文件）' : ' (' + files.length + ' files)')
+    return say('先跑与这次代码改动相关' + hint + '的回归测试，把结果给我。',
+      'Run the regression tests for ' + (files.length <= 3 && files.length > 0 ? files.join(', ') : 'these changes') + ' and report the results.')
   }
   if (verification?.status === 'failed') return say('先定位这次验证失败的原因，修复后重跑。', 'Investigate the failed verification, fix the cause, and rerun it.')
   if (verification?.status === 'unknown') return say('单独重跑相关验证，确认实际退出码和结果。', 'Rerun the relevant checks separately and confirm their results and exit codes.')

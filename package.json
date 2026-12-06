@@ -1,6 +1,6 @@
 {
   "name": "dsh-next-cue",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Context-aware next-step suggestions for DeepSeek Harness. Press Tab to fill an editable draft without sending.",
   "maintainers": [
     {
