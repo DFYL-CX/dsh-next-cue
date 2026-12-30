@@ -9,7 +9,9 @@
 const CARD = '[data-composer-card]'
 const TAKEOVER = '[data-chain-overlay-fallback="conversation.composer"]'
 const EDITOR = ['[data-composer-input]', '[data-input-scroll] [contenteditable]']
-const OVERLAY = '[data-trigger-menu], [role="listbox"], [role="menu"], [role="dialog"], [aria-modal="true"]'
+// data-menu-material is the shared MenuSurface root behind the / command popup;
+// it also covers the loading state before a listbox role appears.
+const OVERLAY = '[data-trigger-menu], [data-menu-material], [role="listbox"], [role="menu"], [role="dialog"], [aria-modal="true"]'
 const DECORATOR = '[data-composer-quote], [data-composer-chip], [data-composer-command], [data-lexical-decorator]'
 const WATCHED_ATTRIBUTES = ['contenteditable', 'aria-disabled', 'disabled', 'data-composer-composing', 'role', 'aria-modal']
 

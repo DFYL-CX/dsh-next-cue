@@ -15,6 +15,7 @@ const commitTurn = (user = '好了，帮我提交吧，现在测试没问题了'
 test('F7–F9: delivery intent respects newer human constraints, closed releases and worktree boundaries', () => {
   assert.equal(readReleaseContext([assistantMessage(plan), ...commitTurn()]), 'release')
   assert.equal(readReleaseContext([userMessage('请发布到 npm'), assistantMessage('已发布到 npm。'), ...commitTurn()]), null)
+  assert.equal(readReleaseContext([assistantMessage(plan), { type: 'workspace-root/change' }, ...commitTurn()]), null)
   assert.equal(readReleaseContext([assistantMessage(plan), { type: 'working-directory/change' }, ...commitTurn()]), null)
   assert.equal(readReleaseContext([assistantMessage(plan), ...commitTurn('帮我提交，等我确认再推送')]), 'hold')
   assert.equal(readReleaseContext([userMessage('这次不要发布'), assistantMessage(plan), ...commitTurn()]), 'hold')

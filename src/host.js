@@ -151,8 +151,11 @@ function runningJob(ctx, sessionId) {
 
 function armedGoal(ctx, agent) {
   try {
-    const view = service(ctx, 'goal')?.get?.(agent)
-    return view?.goal?.phase === 'active' && view?.activation === 'armed'
+    // DSH 0.4 exposes the service as ctx.goals and returns the goal view directly;
+    // earlier cores named it goal and nested the snapshot under view.goal.
+    const registry = service(ctx, 'goals') ?? service(ctx, 'goal')
+    const view = registry?.get?.(agent)
+    return (view?.goal?.phase ?? view?.phase) === 'active' && view?.activation === 'armed'
   } catch {
     return false
   }
@@ -194,7 +197,10 @@ function workingDirectory(ctx, agent, events) {
   } catch {
     // Fall through to the recorded directory.
   }
-  return events.findLast(event => event?.type === 'working-directory/change')?.data?.cwd
+  // DSH 0.4 records Host directory moves as workspace-root/change; earlier cores
+  // wrote working-directory/change. Stored legacy events still carry a cwd hint.
+  return events.findLast(event => event?.type === 'workspace-root/change')?.data?.cwd
+    ?? events.findLast(event => event?.type === 'working-directory/change')?.data?.cwd
     ?? agent.session.header?.cwd
 }
 
@@ -520,7 +526,11 @@ function methodOnly(res, allow) {
   res.end()
 }
 
-/** Same-origin check shared by both routes. Returns false when it already answered. */
+/**
+ * Same-origin check for cores before 0.2.2-rc.2. Current WebServer enforces the
+ * route's auth policy before calling the handler, so this is a no-op there.
+ * Returns false when it already answered.
+ */
 function authorized(ctx, req, res) {
   const connection = service(ctx, 'connection')
   if (typeof connection?.requestRejection !== 'function') return true

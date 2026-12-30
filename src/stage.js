@@ -66,7 +66,7 @@ export function collectStageFacts(events) {
     if (event.type === 'todo/write') {
       todos = Array.isArray(data.todos) && data.todos.every(item =>
         typeof item?.content === 'string' && item.content.trim() && statuses.has(item.status)) ? data.todos : null
-    } else if (event.type === 'working-directory/change') {
+    } else if (event.type === 'working-directory/change' || event.type === 'workspace-root/change') {
       // Existing operations in a different working directory aren't delivery evidence here.
       change = -1
       changeStep = undefined

@@ -10,7 +10,7 @@ import { makeTranslator, parsePositiveIntInput } from './client-core.js'
 
 /** Sentinel used by the model <select> for a hand-typed model id. */
 const CUSTOM_MODEL = '__custom__'
-const FALLBACK_LIMITS = { maxInputBytes: 6000, maxOutputTokens: 4096, timeoutMs: 30000 }
+const FALLBACK_LIMITS = { maxInputBytes: 12000, maxOutputTokens: 4096, timeoutMs: 30000 }
 
 /** Initial draft + baseline for one GET /config response. */
 export function resolveInitialState(data) {
@@ -103,7 +103,7 @@ export function createConfigCard(React, deps) {
     const [loadError, setLoadError] = React.useState('')
     const [reloadSeq, setReloadSeq] = React.useState(0)
     const [editable, setEditable] = React.useState(true)
-    const [defaults, setDefaults] = React.useState({ maxInputBytes: 6000, maxOutputTokens: 4096, timeoutMs: 30000 })
+    const [defaults, setDefaults] = React.useState({ maxInputBytes: 12000, maxOutputTokens: 4096, timeoutMs: 30000 })
     const [maxTimeoutMs, setMaxTimeoutMs] = React.useState(300000)
     const [providers, setProviders] = React.useState([])
     const [baseline, setBaseline] = React.useState(null)
@@ -112,7 +112,7 @@ export function createConfigCard(React, deps) {
       provider: '',
       model: '',
       useCustomModel: false,
-      maxInputBytes: '6000',
+      maxInputBytes: '12000',
       maxOutputTokens: '4096',
       timeoutMs: '30000',
     })

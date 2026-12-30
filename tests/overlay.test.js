@@ -2,11 +2,12 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import { createClientSuggestionMachine } from '../src/client-core.js'
+import { resolveInitialState } from '../src/config-card.js'
 import { createClientPlugin } from '../src/client-entry.js'
 import { createComposerDom, createHarness, installMutationObserver, keyEvent } from './dom-harness.js'
 
 /** Mount the plugin's overlay with a controllable session/input state. */
-function mountOverlay({ suggestion = '运行相关回归测试' } = {}) {
+function mountOverlay({ suggestion = '运行相关回归测试', services = {} } = {}) {
   const harness = createHarness()
   const dom = createComposerDom()
   const effects = []
@@ -28,6 +29,7 @@ function mountOverlay({ suggestion = '运行相关回归测试' } = {}) {
     },
     get: () => undefined,
     locale: { register: () => () => {} },
+    ...services,
     slots: {
       inject: (_key, callback) => callback(),
       register: (_meta, component) => {
@@ -166,6 +168,65 @@ test('the ghost yields to popups, unfocused editors and IME while composing', as
   ui.dom.dispatchKey('keydown', shifted)
   assert.equal(shifted.defaultPrevented, false)
   ui.cleanup()
+})
+
+test('an open command picker hides the ghost through the DOM gate', async () => {
+  const ui = mountOverlay()
+  ui.paint()
+  await flush()
+  assert.ok(ui.ghost())
+
+  ui.dom.setPopup(true, 'command')
+  assert.equal(ui.ghost(), null)
+  const blocked = keyEvent('Tab')
+  ui.dom.dispatchKey('keydown', blocked)
+  assert.equal(blocked.defaultPrevented, false)
+
+  ui.dom.setPopup(false)
+  assert.ok(ui.ghost())
+  assert.equal(ui.requests(), 1)
+  ui.cleanup()
+})
+
+test('background jobs are watched through the jobs service and hide the ghost', async () => {
+  const watched = []
+  const released = []
+  const listeners = new Set()
+  let row = { status: 'running' }
+  const jobs = {
+    watchRows(sessionId) {
+      watched.push(sessionId)
+      return () => { released.push(sessionId) }
+    },
+    state: {
+      getSnapshot: () => ({ rows: { s1: row ? [row] : [] }, observed: {} }),
+      subscribe(listener) {
+        listeners.add(listener)
+        return () => { listeners.delete(listener) }
+      },
+    },
+  }
+  const ui = mountOverlay({ services: { jobs } })
+  ui.paint()
+  await flush()
+  assert.deepEqual(watched, ['s1'])
+  assert.equal(ui.requests(), 0, 'a running background job defers the request')
+  assert.equal(ui.ghost(), null)
+
+  row = null
+  for (const listener of listeners) listener()
+  await flush()
+  assert.equal(ui.requests(), 1)
+  assert.equal(ui.ghost()?.children[0]?.children[0], '运行相关回归测试')
+
+  ui.cleanup()
+  assert.deepEqual(released, ['s1'])
+})
+
+test('the settings card falls back to the 12000-byte default', () => {
+  const state = resolveInitialState({ config: {}, providers: [] })
+  assert.equal(state.defaults.maxInputBytes, 12000)
+  assert.equal(state.draft.maxInputBytes, '12000')
 })
 
 test('the badge accepts by click and restores editor focus', async () => {

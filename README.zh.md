@@ -63,7 +63,7 @@ dsh plugin --profile web remove dsh-next-cue
 npm run build && npm test && npm pack
 ```
 
-在 **添加插件** 中填入生成的 `dsh-next-cue-0.1.0.tgz` 绝对路径。若启用了同类建议插件，先停用一个，避免灰字重叠。
+在 **添加插件** 中填入生成的 `dsh-next-cue-0.2.2.tgz` 绝对路径。若启用了同类建议插件，先停用一个，避免灰字重叠。
 
 ## 键盘与交互行为
 
@@ -85,7 +85,7 @@ npm run build && npm test && npm pack
     - id: next-cue
       name: 'dsh-next-cue'
       config:
-        maxInputBytes: 6000
+        maxInputBytes: 12000
         maxOutputTokens: 4096
         timeoutMs: 30000
         # 可选：固定生成建议的模型路由（默认跟随当前会话模型）
@@ -95,7 +95,7 @@ npm run build && npm test && npm pack
 
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
-| `maxInputBytes` | `6000` | 传给建议请求的近期回合摘要最大 UTF-8 字节数 |
+| `maxInputBytes` | `12000` | 传给建议请求的近期回合摘要最大 UTF-8 字节数 |
 | `maxOutputTokens` | `4096` | 单次建议生成的输出上限（兼容不可关闭思考的推理模型） |
 | `timeoutMs` | `30000` | 单次后台建议请求的超时（毫秒，上限 300000） |
 | `provider` / `model` | 跟随会话模型 | 成对配置；固定后所有建议走该路由 |
@@ -104,16 +104,16 @@ npm run build && npm test && npm pack
 
 - **Host 端**（`index.js`、`src/host.js`、`src/context.js`、`src/stage.js`、`src/intent.js`）——注册 `/api/next-cue/suggest` 与 `/api/next-cue/config` 两个同源鉴权路由；校验会话空闲后提取有界上下文，规则优先出建议，必要时单飞调用一次无工具模型请求；回合推进、会话销毁时中止在途请求。
 - **客户端**（`src/client-core.js`、`src/composer-dom.js`、`src/config-card.js`、`src/client-entry.js`）——多会话状态机 + 输入框覆盖层；DOM 门禁（禁用、接管、引用块、弹层）只读探测，按键仲裁只认 Tab/右方向键。
-- **隐私边界**——建议请求只包含最近两轮用户消息摘要、最终回复摘要与工具调用计数；**绝不包含**系统提示词、思维链、原始工具日志或完整历史；不写会话记录；插件停用后不再发起任何请求。
+- **隐私边界**——建议请求只包含最近三条用户消息摘要、最终回复摘要与工具调用计数；**绝不包含**系统提示词、思维链、原始工具日志或完整历史；不写会话记录；插件停用后不再发起任何请求。
 
 ## 开发
 
 ```sh
 npm run build   # 重新生成 client.js
-npm test        # 42 项测试：单元 / DOM 装置 / 真实 HTTP 端到端
+npm test        # 61 项测试：单元 / DOM 装置 / 真实 HTTP 端到端
 ```
 
-要求 Node.js 22.19+（22.x 线）或 24+；兼容的 DSH 版本见 `package.json` 的 `engines.dsh`。CI 在每次推送时自动构建并跑全部测试；打 `v*` 标签自动发布 npm 并创建 GitHub Release。
+要求 Node.js 22.19+（22.x 线）或 24+；兼容的 DSH 版本见 `package.json` 的 `engines.dsh`（当前覆盖 0.2.2–0.4.x，含 0.4.0-rc.2）。CI 在每次推送时自动构建并跑全部测试；打 `v*` 标签自动发布 npm 并创建 GitHub Release。
 
 ## 维护者与许可证
 

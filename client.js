@@ -296,6 +296,163 @@ const SUGGESTION_CSS = `/*
   gap: 2px;
   min-width: 0;
 }
+
+.dsh-cue-cfg-hint {
+  margin: 0;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.dsh-cue-cfg-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px 12px;
+}
+
+.dsh-cue-cfg-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.dsh-cue-cfg-control {
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-sm, 4px);
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 30px;
+}
+
+.dsh-cue-cfg-control:focus-visible {
+  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 1px;
+  border-color: var(--dsw-alias-border-l4);
+}
+
+.dsh-cue-cfg-control:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.dsh-cue-cfg-adv-toggle {
+  align-self: flex-start;
+  margin: 0;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--dsw-radius-sm, 4px);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  text-align: start;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .dsh-cue-cfg-adv-toggle:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-primary);
+  }
+}
+
+.dsh-cue-cfg-adv-toggle:focus-visible {
+  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 1px;
+}
+
+.dsh-cue-cfg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 12px;
+}
+
+.dsh-cue-cfg-buttons {
+  display: flex;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+.dsh-cue-cfg-btn {
+  box-sizing: border-box;
+  height: 30px;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-sm, 4px);
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 28px;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+@media (hover: hover) {
+  .dsh-cue-cfg-btn:hover:not(:disabled) {
+    border-color: var(--dsw-alias-border-l4);
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+.dsh-cue-cfg-btn:focus-visible {
+  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 1px;
+}
+
+.dsh-cue-cfg-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.dsh-cue-cfg-btn-primary {
+  border-color: var(--dsw-alias-brand-primary);
+  background: var(--dsw-alias-brand-primary);
+  color: var(--dsw-alias-label-on-color);
+}
+
+@media (hover: hover) {
+  .dsh-cue-cfg-btn-primary:hover:not(:disabled) {
+    border-color: var(--dsw-alias-brand-primary);
+    background: var(--dsw-alias-brand-primary);
+    color: var(--dsw-alias-label-on-color);
+    filter: brightness(1.06);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dsh-cue-cfg-btn {
+    transition: none;
+  }
+}
+
+.dsh-cue-cfg-status {
+  margin: 0;
+  color: var(--dsw-alias-state-success-primary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.dsh-cue-cfg-error {
+  margin: 0;
+  color: var(--dsw-alias-state-error-primary);
+  font-size: 12px;
+  line-height: 18px;
+}
 `
 
 /** Translate with the host dictionary when available, else fall back to English. */
@@ -645,7 +802,9 @@ function createClientSuggestionMachine(deps) {
 const CARD = '[data-composer-card]'
 const TAKEOVER = '[data-chain-overlay-fallback="conversation.composer"]'
 const EDITOR = ['[data-composer-input]', '[data-input-scroll] [contenteditable]']
-const OVERLAY = '[data-trigger-menu], [role="listbox"], [role="menu"], [role="dialog"], [aria-modal="true"]'
+// data-menu-material is the shared MenuSurface root behind the / command popup;
+// it also covers the loading state before a listbox role appears.
+const OVERLAY = '[data-trigger-menu], [data-menu-material], [role="listbox"], [role="menu"], [role="dialog"], [aria-modal="true"]'
 const DECORATOR = '[data-composer-quote], [data-composer-chip], [data-composer-command], [data-lexical-decorator]'
 const WATCHED_ATTRIBUTES = ['contenteditable', 'aria-disabled', 'disabled', 'data-composer-composing', 'role', 'aria-modal']
 
@@ -769,7 +928,7 @@ function focusEditor(editor) {
 
 /** Sentinel used by the model <select> for a hand-typed model id. */
 const CUSTOM_MODEL = '__custom__'
-const FALLBACK_LIMITS = { maxInputBytes: 6000, maxOutputTokens: 4096, timeoutMs: 30000 }
+const FALLBACK_LIMITS = { maxInputBytes: 12000, maxOutputTokens: 4096, timeoutMs: 30000 }
 
 /** Initial draft + baseline for one GET /config response. */
 function resolveInitialState(data) {
@@ -862,7 +1021,7 @@ function createConfigCard(React, deps) {
     const [loadError, setLoadError] = React.useState('')
     const [reloadSeq, setReloadSeq] = React.useState(0)
     const [editable, setEditable] = React.useState(true)
-    const [defaults, setDefaults] = React.useState({ maxInputBytes: 6000, maxOutputTokens: 4096, timeoutMs: 30000 })
+    const [defaults, setDefaults] = React.useState({ maxInputBytes: 12000, maxOutputTokens: 4096, timeoutMs: 30000 })
     const [maxTimeoutMs, setMaxTimeoutMs] = React.useState(300000)
     const [providers, setProviders] = React.useState([])
     const [baseline, setBaseline] = React.useState(null)
@@ -871,7 +1030,7 @@ function createConfigCard(React, deps) {
       provider: '',
       model: '',
       useCustomModel: false,
-      maxInputBytes: '6000',
+      maxInputBytes: '12000',
       maxOutputTokens: '4096',
       timeoutMs: '30000',
     })
@@ -1467,9 +1626,24 @@ function createClientPlugin(React, options = {}) {
         const popups = React.useMemo(() => {
           const sessions = ctx.get?.('sessions') ?? ctx.sessions
           const scope = sessionId && sessions?.scope ? sessions.scope(sessionId) : undefined
+          if (!scope) return { trigger: undefined, command: undefined }
+          let trigger
+          let command
+          try {
+            trigger = (ctx.get?.('inputTriggers') ?? ctx.inputTriggers)?.sessionOf?.(scope)?.menu
+          } catch {
+            // The retained scope may be retiring; the DOM gate still covers open menus.
+          }
+          try {
+            // 0.4 narrows CommandPopup's public face to dismiss(); state remains the
+            // picker controller's live store where available, and DOM gates cover the rest.
+            command = (ctx.get?.('commandUi') ?? ctx.commandUi)?.popupFor?.(scope)?.state
+          } catch {
+            // popupFor throws once the retained Session scope is gone.
+          }
           return {
-            trigger: scope ? (ctx.get?.('inputTriggers') ?? ctx.inputTriggers)?.sessionOf?.(scope)?.menu : undefined,
-            command: scope ? (ctx.get?.('commandUi') ?? ctx.commandUi)?.popupFor?.(scope)?.state : undefined,
+            trigger,
+            command,
           }
         }, [sessionId])
 
@@ -1535,7 +1709,15 @@ function createClientPlugin(React, options = {}) {
           ALWAYS_FALSE,
         )
 
-        const jobsState = (ctx.get?.('jobs') ?? ctx.jobs)?.state
+        const jobsService = ctx.get?.('jobs') ?? ctx.jobs
+        const jobsState = jobsService?.state
+        // 0.4 streams a session's job roster only while a consumer watches it.
+        // Keep our own reference so background-job gating works with the panel closed.
+        React.useEffect(() => {
+          if (!sessionId || typeof jobsService?.watchRows !== 'function') return undefined
+          const release = jobsService.watchRows(sessionId)
+          return typeof release === 'function' ? release : undefined
+        }, [jobsService, sessionId])
         const watchJobs = React.useMemo(
           () => (jobsState?.subscribe && sessionId ? fn => jobsState.subscribe(fn) : NOOP_SUBSCRIBE),
           [jobsState, sessionId],

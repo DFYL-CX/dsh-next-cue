@@ -169,9 +169,24 @@ export function createClientPlugin(React, options = {}) {
         const popups = React.useMemo(() => {
           const sessions = ctx.get?.('sessions') ?? ctx.sessions
           const scope = sessionId && sessions?.scope ? sessions.scope(sessionId) : undefined
+          if (!scope) return { trigger: undefined, command: undefined }
+          let trigger
+          let command
+          try {
+            trigger = (ctx.get?.('inputTriggers') ?? ctx.inputTriggers)?.sessionOf?.(scope)?.menu
+          } catch {
+            // The retained scope may be retiring; the DOM gate still covers open menus.
+          }
+          try {
+            // 0.4 narrows CommandPopup's public face to dismiss(); state remains the
+            // picker controller's live store where available, and DOM gates cover the rest.
+            command = (ctx.get?.('commandUi') ?? ctx.commandUi)?.popupFor?.(scope)?.state
+          } catch {
+            // popupFor throws once the retained Session scope is gone.
+          }
           return {
-            trigger: scope ? (ctx.get?.('inputTriggers') ?? ctx.inputTriggers)?.sessionOf?.(scope)?.menu : undefined,
-            command: scope ? (ctx.get?.('commandUi') ?? ctx.commandUi)?.popupFor?.(scope)?.state : undefined,
+            trigger,
+            command,
           }
         }, [sessionId])
 
@@ -237,7 +252,15 @@ export function createClientPlugin(React, options = {}) {
           ALWAYS_FALSE,
         )
 
-        const jobsState = (ctx.get?.('jobs') ?? ctx.jobs)?.state
+        const jobsService = ctx.get?.('jobs') ?? ctx.jobs
+        const jobsState = jobsService?.state
+        // 0.4 streams a session's job roster only while a consumer watches it.
+        // Keep our own reference so background-job gating works with the panel closed.
+        React.useEffect(() => {
+          if (!sessionId || typeof jobsService?.watchRows !== 'function') return undefined
+          const release = jobsService.watchRows(sessionId)
+          return typeof release === 'function' ? release : undefined
+        }, [jobsService, sessionId])
         const watchJobs = React.useMemo(
           () => (jobsState?.subscribe && sessionId ? fn => jobsState.subscribe(fn) : NOOP_SUBSCRIBE),
           [jobsState, sessionId],

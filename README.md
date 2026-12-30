@@ -63,7 +63,7 @@ dsh plugin --profile web remove dsh-next-cue
 npm run build && npm test && npm pack
 ```
 
-Add the generated `dsh-next-cue-0.1.0.tgz` by absolute path. Disable any other composer-suggestion plugin first to avoid overlapping previews.
+Add the generated `dsh-next-cue-0.2.2.tgz` by absolute path. Disable any other composer-suggestion plugin first to avoid overlapping previews.
 
 ## Keyboard & interaction
 
@@ -85,7 +85,7 @@ Configure in **Plugins → Next Cue → Settings** (follow the active model or p
     - id: next-cue
       name: 'dsh-next-cue'
       config:
-        maxInputBytes: 6000
+        maxInputBytes: 12000
         maxOutputTokens: 4096
         timeoutMs: 30000
         # Optional pinned route (defaults to the active session model)
@@ -95,7 +95,7 @@ Configure in **Plugins → Next Cue → Settings** (follow the active model or p
 
 | Field | Default | Meaning |
 | --- | --- | --- |
-| `maxInputBytes` | `6000` | Max UTF-8 bytes of the recent-turn summary sent to the request |
+| `maxInputBytes` | `12000` | Max UTF-8 bytes of the recent-turn summary sent to the request |
 | `maxOutputTokens` | `4096` | Output ceiling per suggestion (covers non-disableable reasoning tokens) |
 | `timeoutMs` | `30000` | Per-request timeout in ms (cap 300000) |
 | `provider` / `model` | Session model | Configure together to pin the route |
@@ -104,16 +104,16 @@ Configure in **Plugins → Next Cue → Settings** (follow the active model or p
 
 - **Host** (`index.js`, `src/host.js`, `src/context.js`, `src/stage.js`, `src/intent.js`) — two same-origin-authenticated routes; extracts bounded context after verifying the session is idle, answers from rules first, and single-flights at most one tool-free model call per turn; in-flight requests abort on turn advance or session disposal.
 - **Client** (`src/client-core.js`, `src/composer-dom.js`, `src/config-card.js`, `src/client-entry.js`) — a multi-session state machine plus the composer overlay; DOM gates are read-only probes, and key arbitration only ever claims Tab / Right Arrow.
-- **Privacy** — a suggestion request carries only the last two user messages, the final reply summary, and tool-call counts; **never** system prompts, reasoning, raw tool logs, or full history; nothing is written to the session log; disabling stops all requests.
+- **Privacy** — a suggestion request carries only up to three recent user messages, the final reply summary, and tool-call counts; **never** system prompts, reasoning, raw tool logs, or full history; nothing is written to the session log; disabling stops all requests.
 
 ## Development
 
 ```sh
 npm run build   # regenerate client.js
-npm test        # 42 tests: unit / DOM harness / real-HTTP integration
+npm test        # 61 tests: unit / DOM harness / real-HTTP integration
 ```
 
-Requires Node.js 22.19+ (22.x line) or 24+; supported DSH versions are in `engines.dsh`. CI builds and tests every push; pushing a `v*` tag publishes to npm and creates a GitHub Release.
+Requires Node.js 22.19+ (22.x line) or 24+; supported DSH versions are in `engines.dsh` (0.2.2–0.4.x, including 0.4.0-rc.2). CI builds and tests every push; pushing a `v*` tag publishes to npm and creates a GitHub Release.
 
 ## Maintainer & license
 

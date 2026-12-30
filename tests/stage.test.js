@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process'
 import { collectStageFacts, planSuggestion, suggestDelivery, readGitStatus, parseGitStatus } from '../src/stage.js'
 import { createSuggestionCoordinator } from '../src/host.js'
 import { createClientSuggestionMachine } from '../src/client-core.js'
+import { agentStub } from './fixtures.js'
 
 const event = (type, data) => ({ type, data })
 const todo = (...todos) => event('todo/write', { todos })
@@ -153,4 +154,55 @@ test('F2: a run_code program that writes files counts as an edit for the rule la
   assert.match(await suggest(build('await tools.edit({file_path: "demo.md", old_string: "a", new_string: "b"})')), /回归测试/)
   assert.equal(await suggest(build('console.log(await tools.read({file_path: "a.md"}))')), null)
   assert.equal(await suggest(build('const name = "tools.write"; console.log(name)')), null)
+})
+
+test('F10: directory moves reset delivery evidence for both event names', () => {
+  for (const type of ['workspace-root/change', 'working-directory/change']) {
+    const facts = collectStageFacts([
+      ...edit,
+      ...verify('npm test', '[Command finished with exit code 0]'),
+      event(type, { cwd: '/elsewhere' }),
+    ])
+    assert.equal(facts.change, -1, type + ' clears earlier edits')
+    assert.equal(facts.verification, null, type + ' clears earlier verification')
+  }
+})
+
+test('F10: the workspace-root/change event supplies the cwd when no workingDirectory service is mounted', async () => {
+  const cwd = await mkdtemp(join(tmpdir(), 'next-cue-cwd-'))
+  try {
+    const git = (...argv) => execFileSync('git', argv, { cwd, stdio: 'pipe' })
+    git('init', '-q', '-b', 'work')
+    git('config', 'user.name', 'Plugin test')
+    git('config', 'user.email', 'plugin-test@example.invalid')
+    git('config', 'commit.gpgsign', 'false')
+    git('config', 'core.hooksPath', '/dev/null')
+    await writeFile(join(cwd, 'example.txt'), 'initial')
+    git('add', 'example.txt')
+    git('commit', '-qm', 'initial')
+    await writeFile(join(cwd, 'dirty.txt'), 'uncommitted')
+
+    const events = [
+      event('turn/start', { turn: 1 }),
+      event('user/message', { source: { kind: 'user' }, content: [{ type: 'text', text: '帮我修复登录超时问题' }] }),
+      event('step/start', { turn: 1, step: 1 }),
+      event('workspace-root/change', { cwd }),
+      ...edit,
+      ...verify('npm test', '[Command finished with exit code 0]', { meta: { cwd } }),
+      event('assistant/message', { turn: 1, step: 2, message: { content: [{ type: 'text', text: '已修复，测试通过。' }] } }),
+      event('turn/end', { turn: 1, reason: { kind: 'completed' } }),
+    ]
+    const { agent } = agentStub({ events, header: { cwd: '/definitely/not/the/repo' } })
+    const coordinator = createSuggestionCoordinator({ agents: { get: () => agent } })
+    try {
+      const outcome = await coordinator.suggest('s1')
+      assert.equal(outcome.status, 'ready')
+      assert.match(outcome.suggestion, /变更文件清单|检查差异/)
+      assert.doesNotMatch(outcome.suggestion, /交付状态/)
+    } finally {
+      coordinator.dispose()
+    }
+  } finally {
+    await rm(cwd, { recursive: true, force: true })
+  }
 })

@@ -145,6 +145,7 @@ export function createComposerDom() {
   const listeners = new Map()
   let quote = false
   let popup = false
+  let popupKind = 'trigger'
   let takeover = false
 
   const doc = { activeElement: null }
@@ -167,7 +168,11 @@ export function createComposerDom() {
       if (selector === '[data-composer-input]' || selector === '[data-input-scroll] [contenteditable]') return editor
       if (selector === '[data-input-scroll]') return null
       if (selector.includes('[data-composer-quote]')) return quote ? { tagName: 'SPAN' } : null
-      if (selector.includes('[data-trigger-menu]')) return popup ? { tagName: 'DIV' } : null
+      if (selector.includes('[data-trigger-menu]') || selector.includes('[data-menu-material]')) {
+        if (!popup) return null
+        if (popupKind === 'command') return selector.includes('[data-menu-material]') ? { tagName: 'DIV' } : null
+        return selector.includes('[data-trigger-menu]') ? { tagName: 'DIV' } : null
+      }
       return null
     },
     addEventListener(type, fn) {
@@ -191,7 +196,7 @@ export function createComposerDom() {
     doc,
     focusCount: () => focusCalls,
     setQuote(value) { quote = Boolean(value) },
-    setPopup(value) { popup = Boolean(value) },
+    setPopup(value, kind = 'trigger') { popup = Boolean(value); popupKind = kind },
     setTakeover(value) { takeover = Boolean(value) },
     hasTakeover: () => takeover,
     dispatchKey(type, event) {

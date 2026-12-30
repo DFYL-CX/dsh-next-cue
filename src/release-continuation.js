@@ -15,7 +15,8 @@ export function readReleaseContext(events) {
   // Stop at a directory transition rather than lending one checkout another's plan.
   for (let i = events.length - 1; i >= Math.max(0, events.length - 2200); i--) {
     const event = events[i]
-    if (event?.type === 'working-directory/change') break
+    // 0.4 records Host moves as workspace-root/change; older logs used working-directory/change.
+    if (event?.type === 'working-directory/change' || event?.type === 'workspace-root/change') break
     if (event?.type === 'turn/start' && ++turns > 12) break
     const data = event?.data
     if (event?.type === 'user/message' && data?.source?.kind === 'user') {

@@ -26,7 +26,7 @@ function hostContext(overrides = {}) {
     },
     on() { return () => {} },
     connection: { requestRejection: () => undefined },
-    webServer: { register: ({ path, handler }) => { routes.set(path, handler); return () => routes.delete(path) } },
+    webServer: { register: route => { routes.set(route.path, route); return () => routes.delete(route.path) } },
     ...overrides,
   }
   return { ctx, cleanups, routes }
@@ -34,6 +34,7 @@ function hostContext(overrides = {}) {
 
 test('configuration is validated against a strict whitelist', () => {
   assert.deepEqual(resolveHostConfig({}), DEFAULT_HOST_CONFIG)
+  assert.equal(DEFAULT_HOST_CONFIG.maxInputBytes, 12000)
   assert.deepEqual(resolveHostConfig({ timeoutMs: 5000 }).timeoutMs, 5000)
   assert.deepEqual(resolveHostConfig({ provider: ' deepseek ', model: ' chat ' }).provider, 'deepseek')
 
@@ -175,6 +176,44 @@ test('an idle-but-busy agent is refused with a specific reason', async () => {
   }
 })
 
+test('an armed goal blocks suggestions through the 0.4 goals service and the legacy goal shape', async () => {
+  const calls = []
+  const active = { phase: 'active', activation: 'armed' }
+  const { agent } = agentStub({ events: completedTurn({ tools: [] }) })
+  const { ctx } = hostContext({
+    agents: { get: () => agent },
+    goals: { get: () => active },
+    llm: llmStub({ calls }),
+  })
+  const blocked = createSuggestionCoordinator(ctx, {})
+  try {
+    const outcome = await blocked.suggest('s1')
+    assert.equal(outcome.status, 'ineligible')
+    assert.equal(outcome.reason, 'goal-active')
+    assert.equal(calls.length, 0)
+  } finally {
+    blocked.dispose()
+  }
+
+  const disarmed = createSuggestionCoordinator({ ...ctx, goals: { get: () => ({ ...active, activation: 'disarmed' }) } }, {})
+  try {
+    assert.equal((await disarmed.suggest('s1')).status, 'ready')
+    assert.equal(calls.length, 1)
+  } finally {
+    disarmed.dispose()
+  }
+
+  const legacy = createSuggestionCoordinator(
+    hostContext({ agents: { get: () => agent }, goal: { get: () => ({ goal: { phase: 'active' }, activation: 'armed' }) } }).ctx,
+    {},
+  )
+  try {
+    assert.equal((await legacy.suggest('s1')).reason, 'goal-active')
+  } finally {
+    legacy.dispose()
+  }
+})
+
 test('live completion gates historical turns', async () => {
   const calls = []
   const { agent } = agentStub({ events: completedTurn() })
@@ -253,6 +292,8 @@ test('applying the plugin mounts both routes and disposes cleanly', () => {
   assert.ok(routes.has('/api/next-cue/suggest'))
   assert.ok(routes.has('/api/next-cue/config'))
   assert.equal(routes.size, 2)
+  assert.equal(routes.get('/api/next-cue/suggest').auth, 'required')
+  assert.equal(routes.get('/api/next-cue/config').auth, 'required')
   for (const cleanup of cleanups) cleanup()
 })
 

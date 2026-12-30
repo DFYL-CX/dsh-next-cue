@@ -21,6 +21,8 @@ test('the published bundle stays consistent with its sources', () => {
 
   const pkg = JSON.parse(read('package.json'))
   assert.equal(pkg.name, 'dsh-next-cue')
+  assert.equal(pkg.version, '0.2.2')
+  assert.match(pkg.engines.dsh, /\^0\.4\.0-rc\.2/)
   assert.equal(pkg.dsh.bundle.patch, './cordis.patch.yml')
   assert.equal(pkg.dsh.client.platform, 'web')
   assert.equal(pkg.maintainers[0].name, 'DFYL-CX')
@@ -42,11 +44,14 @@ test('the published bundle stays consistent with its sources', () => {
   const icon = read('icon.svg')
   assert.match(icon, /viewBox="0 0 36 36"/)
   assert.doesNotMatch(icon, /<(?:script|style|text|image|foreignObject)\b/i)
+  assert.match(read('cordis.patch.yml'), /maxInputBytes:\s*12000/)
 
   assert.doesNotMatch(SUGGESTION_CSS, /#[0-9a-fA-F]{3,8}\b|rgba?\(/u)
   assert.match(SUGGESTION_CSS, /var\(--dsw-/)
   assert.match(SUGGESTION_CSS, /\.dsh-cue-ghost\s*\{[\s\S]*?\bz-index:\s*([1-9]\d?)\s*;/u)
   assert.match(SUGGESTION_CSS, /\.dsh-cue-kbd\s*\{[\s\S]*?\bpointer-events:\s*auto\s*;/u)
+  assert.match(SUGGESTION_CSS, /\.dsh-cue-cfg-control\s*\{/)
+  assert.match(SUGGESTION_CSS, /\.dsh-cue-cfg-btn-primary\s*\{/)
 })
 
 test('client.js loads through the harness module loader', () => {

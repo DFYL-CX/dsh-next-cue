@@ -48,7 +48,9 @@ export function apply(ctx, config) {
   ]
   for (const [path, handler] of routes) {
     ctx.effect(
-      () => ctx.webServer.register({ kind: 'exact', path, handler }),
+      // WebServer defaults to required authentication; state it explicitly so the
+      // two routes keep asking for a live Peer on 0.4 while older cores ignore it.
+      () => ctx.webServer.register({ kind: 'exact', path, handler, auth: 'required' }),
       'next-cue: route ' + path,
     )
   }
